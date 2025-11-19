@@ -1,0 +1,156 @@
+mkdir express-api
+cd express-api
+npm init -y
+npm install express uuid body-parser
+const express = require('express');
+const app = express();
+const port = 3000;
+
+// Basic route for "Hello World"
+app.get('/', (req, res) => {
+  res.send('Hello World');
+});
+
+// Start the server
+app.listen(port, () => {
+  console.log(`Server is running on http://localhost:${port}`);
+});
+const express = require('express');
+const { v4: uuidv4 } = require('uuid');
+const app = express();
+const port = 3000;
+
+// In-memory products store
+let products = [];
+
+// Middleware to parse JSON request bodies
+app.use(express.json());
+
+// GET all products
+app.get('/api/products', (req, res) => {
+  res.json(products);
+});
+
+// GET a product by ID
+app.get('/api/products/:id', (req, res) => {
+  const product = products.find(p => p.id === req.params.id);
+  if (!product) {
+    return res.status(404).json({ message: 'Product not found' });
+  }
+  res.json(product);
+});
+
+// POST create a new product
+app.post('/api/products', (req, res) => {
+  const { name, description, price, category, inStock } = req.body;
+  if (!name || !description || !price || !category || typeof inStock !== 'boolean') {
+    return res.status(400).json({ message: 'Invalid product data' });
+  }
+
+  const newProduct = { id: uuidv4(), name, description, price, category, inStock };
+  products.push(newProduct);
+  res.status(201).json(newProduct);
+});
+
+// PUT update a product by ID
+app.put('/api/products/:id', (req, res) => {
+  const { name, description, price, category, inStock } = req.body;
+  const product = products.find(p => p.id === req.params.id);
+  if (!product) {
+    return res.status(404).json({ message: 'Product not found' });
+  }
+
+  product.name = name || product.name;
+  product.description = description || product.description;
+  product.price = price || product.price;
+  product.category = category || product.category;
+  product.inStock = inStock !== undefined ? inStock : product.inStock;
+
+  res.json(product);
+});
+
+// DELETE a product by ID
+app.delete('/api/products/:id', (req, res) => {
+  products = products.filter(p => p.id !== req.params.id);
+  res.status(204).send();
+});
+
+// Start the server
+app.listen(port, () => {
+  console.log(`Server is running on http://localhost:${port}`);
+});
+// Logger middleware
+const logger = (req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();  // Pass control to the next middleware or route handler
+};
+
+app.use(logger);  // Register the logger middleware
+const authenticate = (req, res, next) => {
+  const apiKey = req.headers['api-key'];
+  if (!apiKey || apiKey !== 'your-api-key') {
+    return res.status(403).json({ message: 'Forbidden: Invalid API Key' });
+  }
+  next();
+};
+
+app.use(authenticate);  // Apply it globally or for specific routes
+const validateProduct = (req, res, next) => {
+  const { name, description, price, category, inStock } = req.body;
+  if (!name || !description || !price || !category || typeof inStock !== 'boolean') {
+    return res.status(400).json({ message: 'Invalid product data' });
+  }
+  next();
+};
+
+// Apply validateProduct middleware to POST and PUT routes
+app.post('/api/products', validateProduct, (req, res) => {
+  // Create product logic
+});
+
+app.put('/api/products/:id', validateProduct, (req, res) => {
+  // Update product logic
+});
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ message: err.message || 'Internal Server Error' });
+});
+class NotFoundError extends Error {
+  constructor(message) {
+    super(message);
+    this.status = 404;
+  }
+}
+
+class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.status = 400;
+  }
+}
+app.get('/api/products', (req, res) => {
+  const { category } = req.query;
+  const filteredProducts = category
+    ? products.filter(p => p.category === category)
+    : products;
+  res.json(filteredProducts);
+});
+app.get('/api/products', (req, res) => {
+  const { page = 1, limit = 10 } = req.query;
+  const startIndex = (page - 1) * limit;
+  const endIndex = page * limit;
+  const paginatedProducts = products.slice(startIndex, endIndex);
+  res.json(paginatedProducts);
+});
+app.get('/api/products/search', (req, res) => {
+  const { name } = req.query;
+  const foundProducts = products.filter(p => p.name.toLowerCase().includes(name.toLowerCase()));
+  res.json(foundProducts);
+});
+app.get('/api/products/stats', (req, res) => {
+  const categoryStats = products.reduce((acc, product) => {
+    acc[product.category] = (acc[product.category] || 0) + 1;
+    return acc;
+  }, {});
+  res.json(categoryStats);
+});
